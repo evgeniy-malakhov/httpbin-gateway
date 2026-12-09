@@ -12,4 +12,4 @@
 - Per-process admission limits, byte limits, and deadlines bound the work done for a slow request or response.
 - The automated suite uses SQLite, and the integration checks use PostgreSQL in Compose.
 - For a shared deployment, configure journal access and retention according to the data being recorded.
-- Implementation and verification took about 10 minutes.
+- Implementation and verification took about 1 hour and 10 minutes.
