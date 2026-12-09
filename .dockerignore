@@ -1,0 +1,10 @@
+.git
+.idea
+.venv
+.venv312
+.uv-cache
+.uv-python
+.pytest_cache
+.mypy_cache
+.coverage
+**/__pycache__

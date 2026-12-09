@@ -1,0 +1,15 @@
+- The application layer depends on interfaces for the upstream service and request journal. FastAPI wires them to their adapters at startup.
+- Each process reuses one HTTPX client with a bounded connection pool and separate timeouts.
+- `GET /get` forwards the original query string. The journal stores decoded key-value pairs with their positions.
+- Parameter strings are stored as UTF-8 in `BYTEA` so they can contain percent-encoded NUL characters.
+- The journal entry and its parameters are committed in one transaction after the upstream response has been validated.
+- For a nonempty page, `selectinload` issues two `SELECT` queries, one for the journal entries and one for their parameters.
+- An index on the timestamp and ID supports stable ordering of journal entries.
+- The gateway reads one chunk before starting the response so it can return `504` if the upstream times out before the first chunk arrives.
+- An additional test verifies that a client disconnect closes the upstream response.
+- Cursor pagination uses the same timestamp and ID index. Offset remains available to preserve the original API.
+- Optional idempotency keys use a unique index and a raw query hash to keep concurrent retries from duplicating writes.
+- Per-process admission limits, byte limits, and deadlines bound the work done for a slow request or response.
+- The automated suite uses SQLite, and the integration checks use PostgreSQL in Compose.
+- For a shared deployment, configure journal access and retention according to the data being recorded.
+- Implementation and verification took about 10 minutes.

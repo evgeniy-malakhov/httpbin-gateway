@@ -1,0 +1,68 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      UPSTREAM_URL: "${UPSTREAM_URL:-http://httpbin:8080}"
+      DATABASE_URL: postgresql+asyncpg://gateway:gateway@db:5432/gateway
+      MAX_IN_FLIGHT: "${MAX_IN_FLIGHT:-64}"
+      MAX_REQUEST_BYTES: "${MAX_REQUEST_BYTES:-262144}"
+      MAX_UPSTREAM_BYTES: "${MAX_UPSTREAM_BYTES:-1048576}"
+      UPLOAD_TIMEOUT: "${UPLOAD_TIMEOUT:-10}"
+      UPSTREAM_DEADLINE: "${UPSTREAM_DEADLINE:-15}"
+      WRITE_TIMEOUT: "${WRITE_TIMEOUT:-15}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      httpbin:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/openapi.json', timeout=2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://gateway:gateway@db:5432/gateway
+    depends_on:
+      db:
+        condition: service_healthy
+
+  httpbin:
+    image: ghcr.io/psf/httpbin:0.10.4@sha256:c0a0cc396b38d7083a3664076e6f728649e2b2a42ed3d493dbf9266ca55c461f
+    # This image pins a gevent release its Gunicorn worker cannot load.
+    command: ["/opt/httpbin/bin/gunicorn", "-b", "0.0.0.0:8080", "--threads", "8", "httpbin:app"]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/get', timeout=2).close()"
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "gateway", "-d", "gateway"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+volumes:
+  postgres_data:
